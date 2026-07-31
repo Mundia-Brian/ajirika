@@ -118,7 +118,13 @@ public class SignUpServlet extends HttpServlet {
                 cvEx.printStackTrace();
             }
 
-            response.sendRedirect("jbseekerlanding.jsp?success=signup_successful");
+            try {
+                request.login(email, password);
+                response.sendRedirect("profile.jsp");
+            } catch (ServletException loginEx) {
+                loginEx.printStackTrace();
+                response.sendRedirect("jbseekerlanding.jsp?success=signup_successful");
+            }
 
         } catch (SQLException e) {
             e.printStackTrace();

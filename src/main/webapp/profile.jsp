@@ -950,62 +950,24 @@
                                                 <h5 class="modal-title" id="exampleModalLabel">Skill</h5>
                                                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
 													<span aria-hidden="true">&times;</span>
-													</button>
+												</button>
                                             </div>
                                             <form id="skillForm">
                                                 <div class="modal-body">
                                                     <div class="form-group m-form__group row">
                                                         <div class="col-lg-6 m-form__group-sub">
-                                                            <label class="form-control-label" data-name="skill-name">* Skill Type:</label>
-                                                            <select id="skill-name" class="form-control m-input" name="skill-name" required="true">
-                                                                <option value="" selected="selected">Select</option>
-                                                                <option value="0">Indicate Your Skill</option>
-                                                                <option value="1">Personal Computer</option>
-                                                                <option value="2">Dot Matrix Printer</option>
-                                                                <option value="3">Ticket Printer</option>
-                                                                <option value="4">Hp Printer</option>
-                                                                <option value="5">Dos</option>
-                                                                <option value="6">Windowsxp</option>
-                                                                <option value="7">Linux</option>
-                                                                <option value="8">Solaris Unix</option>
-                                                                <option value="9">Dialup</option>
-                                                                <option value="10">Office</option>
-                                                                <option value="11">Browsing</option>
-                                                                <option value="12">Galileo Products</option>
-                                                                <option value="13">Antivirus</option>
-                                                                <option value="21">Dialup</option>
-                                                                <option value="22">Lan</option>
-                                                                <option value="23">Wan</option>
-                                                                <option value="29">Samba</option>
-                                                                <option value="30">Mail</option>
-                                                                <option value="31">Web</option>
-                                                                <option value="32">Application</option>
-                                                                <option value="33">Identity Management</option>
-                                                                <option value="34">Network Management</option>
-                                                                <option value="36">Backup And Storage Services</option>
-                                                                <option value="37">Groupware</option>
-                                                                <option value="38">Asterix</option>
-                                                                <option value="39">Database</option>
-                                                                <option value="40">Design</option>
-                                                                <option value="41">Baraza</option>
-                                                                <option value="42">Coding Java</option>
-                                                            </select>
+                                                            <label class="form-control-label" data-name="skill-name">* Skill Name:</label>
+                                                            <input type="text" id="skill-name" class="form-control m-input" name="skill-name" placeholder="e.g. Java" required="true" />
                                                         </div>
                                                         <div class="col-lg-6 m-form__group-sub">
-                                                            <label class="form-control-label" data-name="skill-level">* Skill Level:</label>
-                                                            <select id="skill-level" class="form-control m-input" name="skill-level" required="true">
-                                                                <option value="" selected="selected">Select</option>
-                                                                <option value="1">Basic</option>
-                                                                <option value="2">Intermediate</option>
-                                                                <option value="3">Advanced</option>
-                                                            </select>
+                                                            <label class="form-control-label" data-name="skill-details">Category:</label>
+                                                            <input type="text" id="skill-details" class="form-control m-input" name="skill-details" placeholder="e.g. Programming Languages" />
                                                         </div>
                                                     </div>
                                                     <div class="form-group m-form__group">
                                                         <label>Details</label>
                                                         <textarea class="form-control m-input" name="skill-details" rows="4"></textarea>
                                                     </div>
-
                                                     <input type="hidden" name="skill_id" value="">
                                                 </div>
                                                 <div class="modal-footer">
@@ -1029,6 +991,16 @@
                                             <h3 class="m-subheader__title">Resume Preview</h3>
                                         </div>
                                     </div>
+                                    <button type="button" id="toggleCVImport" class="btn btn-primary mb-3">Import from CV</button>
+                                </div>
+                                <div id="cvImportPanel" style="display:none; margin-top:12px; padding:14px; border:1px solid #e5e7eb; border-radius:10px; background:#f9fafb;">
+                                    <p style="font-size:13px; color:#6b7280; margin-bottom:10px;">
+                                        Upload your CV to automatically fill Details.
+                                    </p>
+                                    <input type="file" id="profileCVFile" accept=".pdf,.doc,.docx" style="margin-bottom:10px;" />
+                                    <br>
+                                    <button type="button" id="runCVImport" class="btn btn-primary">Import</button>
+                                    <span id="cvImportProfileStatus" style="margin-left:12px; font-size:13px;"></span>
                                 </div>
 
                                 <div class="m-content py-0">
@@ -1037,7 +1009,7 @@
                                         <div class="m-portlet__body">
                                             <div class="m-portlet__head-caption">
                                                 <div class="m-portlet__head-title">
-                                                    <h3 class="m-portlet__head-text">
+                                                    <h3 class="m-portlet__head-text" style="font-size:1.4rem; font-weight:600; color:#212529;">
                                                         <span data-display="othername" class="mr-1"></span><span data-display="surname"></span>
 
                                                     </h3>
@@ -1161,6 +1133,17 @@
                                                             </div>
                                                         </div>
                                                     </div>
+                                                    <div class="m-widget4">
+                                                        <div class="m-widget4__item pb-0">
+                                                            <div class="m-widget4__info px-0">
+                                                                <span class="m-widget4__title">CV Strength</span><br>
+                                                                <div id="resumeStrengthScore"></div>
+                                                                <div id="resumeStrengthCategories"></div>
+                                                                <div id="resumeStrengthRecommendations"></div>
+                                                                <div id="resumeStrengthObservations"></div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </div>
 
@@ -1168,16 +1151,7 @@
                                     </div>
                                     <div class="text-center mt-4">
                                         <button id="downloadJsonBtn" class="btn btn-primary">Download JSON Version</button>
-                                        <button type="button" id="toggleCVImport" class="btn btn-primary">Import from CV</button>
-                                    </div>
-                                    <div id="cvImportPanel" style="display:none; margin-top:12px; padding:14px; border:1px solid #e5e7eb; border-radius:10px; background:#f9fafb;">
-                                        <p style="font-size:13px; color:#6b7280; margin-bottom:10px;">
-                                            Upload your CV to automatically fill Details.
-                                        </p>
-                                        <input type="file" id="profileCVFile" accept=".pdf,.doc,.docx" style="margin-bottom:10px;" />
-                                        <br>
-                                        <button type="button" id="runCVImport" class="btn btn-primary">Import</button>
-                                        <span id="cvImportProfileStatus" style="margin-left:12px; font-size:13px;"></span>
+                                        <button id="downloadPdfBtn" class="btn btn-primary">Download PDF Version</button>
                                     </div>
                                     <!--end::Portlet-->
                                 </div>
@@ -1208,6 +1182,7 @@
 
     <script src="assets/resume/js/resume.js?1076" type="text/javascript"></script>
     <script src="assets/resume/js/jsonDownload.js" type="text/javascript"></script>
+    <script src="assets/resume/js/pdfDownload.js" type="text/javascript"></script>
     <script src="assets/resume/js/resume_api.js?1073" type="text/javascript"></script>
     <!--end::Global Theme Bundle -->
 

@@ -12,6 +12,8 @@
         <web-resource-collection>
             <web-resource-name>Users Protected Area</web-resource-name>
             <url-pattern>/profile.jsp</url-pattern>
+            <url-pattern>/scrumboard.jsp</url-pattern>
+            <url-pattern>/scrumboard</url-pattern>
         </web-resource-collection>
         <auth-constraint>
             <role-name>applicant</role-name>

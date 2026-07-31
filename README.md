@@ -66,9 +66,10 @@ cd ajirika
 **3. Set up the database**
 
 ```bash
-sudo -u postgres createdb ajirika
-psql -U postgres -d ajirika -f db/01.baraza.sql
-psql -U postgres -d ajirika -f db/02.profile.sql
+sudo -u postgres createdb ajirika && \
+psql -U postgres -d ajirika -f db/01.baraza.sql && \
+psql -U postgres -d ajirika -f db/02.profile.sql && \
+psql -U postgres -d ajirika -f db/03.scrum.sql
 ```
 
 Always run `01.baraza.sql` before `02.profile.sql`.
@@ -87,7 +88,7 @@ Edit the `username`/`password` to match your local Postgres user.
 mvn clean package
 ```
 
-Downloads dependencies (including the ~400MB Stanford CoreNLP models expect this to take a while) and produces `target/ajirika.war`.
+Pulls dependencies (including the ~400MB Stanford CoreNLP models) and produces `target/ajirika.war`.
 
 **6. Deploy to Tomcat**
 
@@ -101,14 +102,14 @@ Replace `/path/to/tomcat` with your actual Tomcat install path.
 
 **7. Access the app**
 
-[localhost](localhost:8080/ajirika)
+http:localhost:8080/ajirika
 
 ---
 
 ## The "Annotation → Training → Deploy" Cycle
 
 **Step 1: Annotate CVs**
-Use the app's UI to annotate CVs. This writes annotation data into the live Tomcat deployment at `webapps/ajirika/WEB-INF/ner-training/cv-train.tsv`.
+Use the UI on /annotate.jsp to label and annotate CVs. This writes annotation data into the live Tomcat deployment at `webapps/ajirika/WEB-INF/ner-training/cv-train.tsv`.
 
 **Step 2: Pull the annotated data back into your source tree**
 
@@ -117,7 +118,7 @@ sudo cp /path/to/tomcat/webapps/ajirika/WEB-INF/ner-training/cv-train.tsv \
    ~/path/to/ajirika/src/main/webapp/WEB-INF/ner-training/cv-train.tsv
 ```
 
-Replace `/path/to/tomcat` and `~/path/to/ajirika` with your actual paths. `sudo` is needed since Tomcat owns those files.
+Replace `/path/to/tomcat` and `~/path/to/ajirika` with your actual paths.
 
 **Step 3: Train the NER model**
 
@@ -148,24 +149,16 @@ cp src/main/webapp/WEB-INF/ner-training/cv-ner-model.ser.gz \
    src/main/resources/models/cv-ner-model.ser.gz
 ```
 
-**Step 6: Compile**
-
+**Step 6: Rebuild and Redeploy**
 ```bash
-mvn clean compile -Dmaven.test.skip=true
+mvn clean package -Dmaven.test.skip=true
+sudo /path/to/tomcat/bin/shutdown.sh
+sudo rm -rf /path/to/tomcat/webapps/ajirika /path/to/tomcat/webapps/ajirika.war
+sudo cp target/ajirika.war /path/to/tomcat/webapps/
+sudo /path/to/tomcat/bin/startup.sh
 ```
 
-**Step 7: Package and redeploy**
-
-```bash
-mvn package -Dmaven.test.skip=true && \
-sudo /path/to/tomcat/bin/shutdown.sh && \
-sudo rm -rf /path/to/tomcat/webapps/ajirika /path/to/tomcat/webapps/ajirika.war && \
-sudo cp target/ajirika.war /path/to/tomcat/webapps/ && \
-export JAVA_OPTS="-Xmx4g -Xms512m" && \
-sudo -E /path/to/tomcat/bin/startup.sh
-```
-
-**Step 8: Watch the logs**
+**Step 7: Watch the logs**
 
 ```bash
 tail -f /path/to/tomcat/logs/catalina.out

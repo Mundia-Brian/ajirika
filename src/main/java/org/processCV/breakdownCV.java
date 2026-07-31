@@ -7,10 +7,13 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Properties;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
@@ -47,11 +50,15 @@ public class breakdownCV {
     private static final String[] EXPERIENCE_HEADERS = {
         "experience", "work experience", "employment history", "professional experience",
         "career history", "work history", "employment", "professional background",
-        "practical experience", "practical cybersecurity experience", "certifications", "practical experience & certifications"
+        "practical experience", "practical cybersecurity experience", "practical experience & certifications"
     };
     private static final String[] SKILLS_HEADERS = {"skills", "technical skills", "core competencies", "key skills", "professional skills"};
     private static final String[] REFERENCES_HEADERS = {"references", "referees", "professional references"};
     private static final String[] PROJECTS_HEADERS = {"projects", "personal projects", "project"};
+    private static final String[] CERTIFICATIONS_HEADERS = {
+        "certifications", "certification", "licenses", "licenses & certifications",
+        "certifications & licenses", "professional certifications"
+    };
 
     private static final String[] DEGREE_TERMS = {"certificate", "bachelor", "master", "phd", "bsc", "msc", "diploma", "degree", "course", "high school"};
     private static final String[] SCHOOL_TERMS = {"school", "college", "university", "institute", "academy", "polytechnic", "secondary"};
@@ -73,7 +80,54 @@ public class breakdownCV {
     private static final String[] partialDateFormats = {"MMMM yyyy", "MMM yyyy", "yyyy-MM"};
 
     // Bullet characters produced by PDF and DOCX parsers
-    private static final String BULLET_REGEX = "^[\\s\\u2022\\u00b7\\u2013\\u200b\\ufffd\\u00c2\\u00b7•·–\\-]+";
+    private static final String BULLET_REGEX = "^[\\s\\u2022\\u00b7\\u2013\\u200b\\ufffd\\u00c2\\u00b7•·–\\u25CF\\u25AA\\-]+";
+    private static final Pattern BULLET_START = Pattern.compile("^[\\u2022\\u00b7\\u2013\\u25CF\\u25AA•·–\\-]\\s*");
+
+    private boolean startsWithBullet(String raw) {
+        return raw != null && BULLET_START.matcher(raw.trim()).find();
+    }
+
+    private List<CoreEntityMention> extractEntities(String cvText) {
+        CoreDocument doc = new CoreDocument(cvText);
+        nlpPipeline.annotate(doc);
+        return doc.entityMentions();
+    }
+
+    private static final Set<String> NER_NOISE_TERMS = new HashSet<>(Arrays.asList(
+        "analyzed", "applied", "performed", "wrote", "used", "currently", "from",
+        "trained", "completed", "communicated", "answered", "researched",
+        "developed", "designed", "conducted", "maintained", "virtual experience",
+        "network reconnaissance", "soc analysis", "firewall configuration",
+        "packet analysis", "iam simulation", "rbac", "candidate", "student",
+        "host", "skilled"
+    ));
+
+    private boolean isNerNoise(String text) {
+        if (text == null || text.trim().length() < 3) return true;
+        String t = text.trim();
+        if (BULLET_START.matcher(t).find()) return true;
+        return NER_NOISE_TERMS.contains(t.toLowerCase());
+    }
+
+    private String findEntityInLine(String line, List<CoreEntityMention> entities, String... types) {
+        if (entities == null || line == null) return null;
+        String lowerLine = line.toLowerCase();
+        for (CoreEntityMention em : entities) {
+            for (String t : types) {
+                if (t.equals(em.entityType()) && !isNerNoise(em.text())
+                        && lowerLine.contains(em.text().toLowerCase())) {
+                    return em.text();
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean looksLikeNewEntry(String raw, boolean prevWasBlank, boolean anyBulletsInSection) {
+        if (startsWithBullet(raw)) return true;
+        if (anyBulletsInSection) return false; 
+        return prevWasBlank;
+    }
 
     // Shared CoreNLP pipeline
     private static final StanfordCoreNLP nlpPipeline;
@@ -99,6 +153,8 @@ public class breakdownCV {
         result.put("experience", new JSONArray());
         result.put("skills", new JSONArray());
         result.put("references", new JSONArray());
+        result.put("projects", new JSONArray());
+        result.put("certifications", new JSONArray());
 
         System.out.println("Plain text extracted: " + cvText.substring(0, Math.min(100, cvText.length())) + "...");
 
@@ -119,14 +175,26 @@ public class breakdownCV {
         System.out.println("\n=== EDUCATION SECTION ===");
         result.put("education", parseEducation(sections.getOrDefault("education", Collections.emptyList())));
 
+        System.out.println("\n=== NER PASS (full document) ===");
+        List<CoreEntityMention> entities = extractEntities(cvText);
+        System.out.println("Entities found: " + entities.size());
+
         System.out.println("\n=== EXPERIENCE SECTION ===");
-        result.put("experience", parseExperience(sections.getOrDefault("experience", Collections.emptyList())));
+        result.put("experience", parseExperience(sections.getOrDefault("experience", Collections.emptyList()), entities));
 
         System.out.println("\n=== SKILLS SECTION ===");
         result.put("skills", parseSkills(sections.getOrDefault("skills", Collections.emptyList())));
 
         System.out.println("\n=== REFERENCES SECTION ===");
         result.put("references", parseReferences(sections.getOrDefault("references", Collections.emptyList())));
+
+        System.out.println("\n=== PROJECTS SECTION ===");
+        result.put("projects", parseProjects(sections.getOrDefault("projects", Collections.emptyList())));
+
+        System.out.println("\n=== CERTIFICATIONS SECTION ===");
+        result.put("certifications", parseCertifications(sections.getOrDefault("certifications", Collections.emptyList())));
+
+        result.put("cv_strength", cvStrength(result));
 
         System.out.println("\n=== CV EXTRACTION COMPLETED ===");
         System.out.println(result.toString());
@@ -173,6 +241,8 @@ public class breakdownCV {
         sections.put("experience", new ArrayList<>());
         sections.put("skills", new ArrayList<>());
         sections.put("references", new ArrayList<>());
+        sections.put("projects", new ArrayList<>());
+        sections.put("certifications", new ArrayList<>());
 
         String[] lines = plainText.split("\\r?\\n");
         String currentSection = null;
@@ -229,6 +299,8 @@ public class breakdownCV {
         for (String h : EXPERIENCE_HEADERS) if (lower.equals(h) || lower.startsWith(h)) return "experience";
         for (String h : SKILLS_HEADERS)   if (lower.equals(h) || lower.startsWith(h)) return "skills";
         for (String h : REFERENCES_HEADERS) if (lower.equals(h) || lower.startsWith(h)) return "references";
+        for (String h : PROJECTS_HEADERS) if (lower.equals(h) || lower.startsWith(h)) return "projects";
+        for (String h : CERTIFICATIONS_HEADERS) if (lower.equals(h) || lower.startsWith(h)) return "certifications";
 
         if (DEBUG) System.out.println("Checking header: '" + lower + "'");
         return null;
@@ -389,41 +461,66 @@ public class breakdownCV {
 
     // Experience 
 
-    private JSONArray parseExperience(List<String> lines) {
+    private JSONArray parseExperience(List<String> lines, List<CoreEntityMention> entities) {
         System.out.println("Parsing experience with " + lines.size() + " lines");
         JSONArray result = new JSONArray();
+        JSONObject current = null;
+
+        boolean anyBullets = lines.stream().anyMatch(this::startsWithBullet);
+        boolean prevWasBlank = false;
 
         for (String raw : lines) {
+            boolean thisWasBlank = raw == null || raw.trim().isEmpty();
             String line = stripBullet(raw).trim();
-            if (line.isEmpty()) continue;
+            if (line.isEmpty()) { prevWasBlank = true; continue; }
             System.out.println("  Exp line: " + line);
 
-            JSONObject entry = new JSONObject();
-            String lower = line.toLowerCase();
+            boolean newEntry = current == null
+                || startsWithBullet(raw)
+                || (!anyBullets && prevWasBlank);
+            prevWasBlank = thisWasBlank;
 
-            // Date detection within the line
-            Matcher dm = DATE_RANGE_PATTERN2.matcher(lower);
-            if (dm.find()) {
-                entry.put("dates", dm.group(0));
-            }
+            if (newEntry) {
+                if (current != null) result.put(current);
+                current = new JSONObject();
 
-            // Extract role - look for known title keywords
-            if (containsAny(lower, PROFESSIONAL_TITLES)) {
-                // Try to split "Role: description" or "Role at Company"
-                String role = line.split("[:\\-–—]")[0].trim();
-                entry.put("role", role);
-            }
+                String lower = line.toLowerCase();
 
-            // Put the full line as description regardless
-            entry.put("description", line);
+                Matcher dm = DATE_RANGE_PATTERN2.matcher(lower);
+                if (dm.find()) {
+                    current.put("dates", dm.group(0));
+                }
 
-            if (entry.length() > 1) { // more than just description
-                result.put(entry);
+                if (containsAny(lower, PROFESSIONAL_TITLES)) {
+                    String role = line.split("[:\\-–—]")[0].trim();
+                    current.put("role", role);
+                }
+
+                Matcher employerM = Pattern.compile("\\bat\\s+([A-Z][\\w&.,'\\- ]{1,60})").matcher(line);
+                if (employerM.find()) {
+                    String employer = employerM.group(1).split("[\\(\\-–—]")[0].trim();
+                    if (!employer.isEmpty()) {
+                        current.put("employer", employer);
+                    }
+                }
+
+                if (!current.has("role")) {
+                    String jt = findEntityInLine(line, entities, "JOB_TITLE", "TITLE");
+                    if (jt != null) current.put("role", jt);
+                }
+
+                if (!current.has("employer")) {
+                    String org = findEntityInLine(line, entities, "ORGANIZATION", "COMPANY");
+                    if (org != null) current.put("employer", org);
+                }
+
+                current.put("description", line);
             } else {
-                // Still add it as a plain entry
-                result.put(entry);
+                String prevDesc = current.optString("description", "");
+                current.put("description", prevDesc.isEmpty() ? line : prevDesc + " " + line);
             }
         }
+        if (current != null) result.put(current);
 
         System.out.println("Experience entries parsed: " + result.length());
         return result;
@@ -527,6 +624,64 @@ public class breakdownCV {
         return result;
     }
 
+    // Projects
+
+    private JSONArray parseProjects(List<String> lines) {
+        System.out.println("Parsing projects with " + lines.size() + " lines");
+        JSONArray result = new JSONArray();
+        JSONObject current = null;
+
+        boolean anyBullets = lines.stream().anyMatch(this::startsWithBullet);
+        boolean prevWasBlank = false;
+
+        for (String raw : lines) {
+            boolean thisWasBlank = raw == null || raw.trim().isEmpty();
+            String line = stripBullet(raw).trim();
+            if (line.isEmpty()) { prevWasBlank = true; continue; }
+            System.out.println("  Project line: " + line);
+
+            boolean newEntry = current == null || looksLikeNewEntry(raw, prevWasBlank, anyBullets);
+            prevWasBlank = thisWasBlank;
+
+            if (newEntry) {
+                if (current != null) result.put(current);
+                current = new JSONObject();
+                String[] parts = line.split("\\s*[-–—:]\\s*", 2);
+                if (parts.length == 2 && !parts[0].isEmpty() && parts[0].length() < 80) {
+                    current.put("name", parts[0].trim());
+                    current.put("description", parts[1].trim());
+                } else {
+                    current.put("name", "");
+                    current.put("description", line);
+                }
+            } else {
+                String prevDesc = current.optString("description", "");
+                current.put("description", prevDesc.isEmpty() ? line : prevDesc + " " + line);
+            }
+        }
+        if (current != null) result.put(current);
+
+        System.out.println("Project entries parsed: " + result.length());
+        return result;
+    }
+
+    // Certifications
+
+    private JSONArray parseCertifications(List<String> lines) {
+        System.out.println("Parsing certifications with " + lines.size() + " lines");
+        JSONArray result = new JSONArray();
+
+        for (String raw : lines) {
+            String line = stripBullet(raw).trim();
+            if (line.isEmpty()) continue;
+            System.out.println("  Certification line: " + line);
+            result.put(line);
+        }
+
+        System.out.println("Certification entries parsed: " + result.length());
+        return result;
+    }
+
     // Personal Info
 
     private void extractPersonalInfo(String plainText, JSONObject result) {
@@ -608,6 +763,224 @@ public class breakdownCV {
         }
 
         result.put("personal_info", personalInfo);
+    }
+
+    // CV Strength Scoring
+    
+    private static final double W_PERSONAL       = 15;
+    private static final double W_ADDRESS        = 5;
+    private static final double W_EDUCATION      = 15;
+    private static final double W_EMPLOYMENT     = 20;
+    private static final double W_SKILLS         = 15;
+    private static final double W_PROJECTS       = 10;
+    private static final double W_CERTIFICATIONS = 10;
+    private static final double W_REFEREES       = 10;
+
+    public JSONObject cvStrength(JSONObject cvData) {
+        JSONObject categories = new JSONObject();
+        JSONArray recommendations = new JSONArray();
+        JSONArray observations = new JSONArray();
+        double weightedTotal = 0;
+
+        JSONObject personal = cvData.optJSONObject("personal_info");
+        if (personal == null) personal = new JSONObject();
+
+        // Personal details
+        String[] personalFields = {"name", "email", "phone"};
+        int personalPresent = 0;
+        for (String f : personalFields) if (!personal.optString(f, "").trim().isEmpty()) personalPresent++;
+        double personalScore = 100.0 * personalPresent / personalFields.length;
+        categories.put("personal_details", round1(personalScore));
+        weightedTotal += personalScore * W_PERSONAL / 100.0;
+        if (!personal.has("email") || personal.optString("email", "").isEmpty())
+            addRecommendation(recommendations, "PERSONAL DETAILS", "Add your email address so employers can reach you.", W_PERSONAL / personalFields.length);
+        if (!personal.has("phone") || personal.optString("phone", "").isEmpty())
+            addRecommendation(recommendations, "PERSONAL DETAILS", "Add your phone number so employers can reach you.", W_PERSONAL / personalFields.length);
+
+        // Address
+        boolean hasAddress = !personal.optString("address", "").trim().isEmpty();
+        double addressScore = hasAddress ? 100 : 0;
+        categories.put("address", round1(addressScore));
+        weightedTotal += addressScore * W_ADDRESS / 100.0;
+        if (!hasAddress)
+            addRecommendation(recommendations, "ADDRESS", "Add the town and country you live in - employers filter candidates by location.", W_ADDRESS);
+
+        // Education
+        JSONArray education = cvData.optJSONArray("education");
+        double educationScore = averageFieldCompleteness(education, new String[]{"institution", "certification", "edu-from"});
+        categories.put("education", round1(educationScore));
+        weightedTotal += educationScore * W_EDUCATION / 100.0;
+        if (education == null || education.length() == 0)
+            addRecommendation(recommendations, "EDUCATION", "Add your education history - it's one of the first things employers check.", W_EDUCATION);
+        else if (educationScore < 100)
+            addRecommendation(recommendations, "EDUCATION", "Fill in missing institution, qualification or date details on your education entries.", W_EDUCATION * (1 - educationScore / 100.0));
+
+        // Employment history
+        JSONArray experience = cvData.optJSONArray("experience");
+        double employmentScore = scoreExperience(experience);
+        categories.put("employment_history", round1(employmentScore));
+        weightedTotal += employmentScore * W_EMPLOYMENT / 100.0;
+        if (experience == null || experience.length() == 0)
+            addRecommendation(recommendations, "EMPLOYMENT HISTORY", "Add your work experience - employers want to see your career history.", W_EMPLOYMENT);
+        else if (employmentScore < 100)
+            addRecommendation(recommendations, "EMPLOYMENT HISTORY", "Describe your duties and achievements in at least two lines per role - use numbers where you can.", W_EMPLOYMENT * (1 - employmentScore / 100.0));
+        if (experience != null && experience.length() > 0 && !anyRoleMarkedCurrent(experience))
+            observations.put("None of your roles is marked as current. Leave the end date blank on your present job.");
+
+        // Skills
+        JSONArray skills = cvData.optJSONArray("skills");
+        int skillCount = skills == null ? 0 : skills.length();
+        double skillsScore = tierScore(skillCount, new int[]{0, 1, 3, 6}, new double[]{0, 40, 75, 100});
+        categories.put("skills", round1(skillsScore));
+        weightedTotal += skillsScore * W_SKILLS / 100.0;
+        if (skillCount < 3)
+            addRecommendation(recommendations, "SKILLS", "List at least three skills - CVs with fewer are filtered out of most searches.", W_SKILLS * (75 - skillsScore) / 100.0);
+        else if (skillCount < 6)
+            addRecommendation(recommendations, "SKILLS", "Add more skills, including the tools and systems you use day to day.", W_SKILLS * (100 - skillsScore) / 100.0);
+        if (skillCount > 0 && !allSkillsCategorized(skills))
+            addRecommendation(recommendations, "SKILLS", "Group each skill under a category so employers know where it applies.", W_SKILLS * 0.15);
+
+        // Projects
+        JSONArray projects = cvData.optJSONArray("projects");
+        int projectCount = projects == null ? 0 : projects.length();
+        double projectsScore = tierScore(projectCount, new int[]{0, 1, 2, 3}, new double[]{0, 50, 80, 100});
+        categories.put("projects", round1(projectsScore));
+        weightedTotal += projectsScore * W_PROJECTS / 100.0;
+        if (projectCount == 0)
+            addRecommendation(recommendations, "PROJECTS", "Add a project or two - they show what you can actually build.", W_PROJECTS);
+        else if (projectCount < 3)
+            addRecommendation(recommendations, "PROJECTS", "Add another project to strengthen this section.", W_PROJECTS * (100 - projectsScore) / 100.0);
+
+        // Certifications
+        JSONArray certifications = cvData.optJSONArray("certifications");
+        int certCount = certifications == null ? 0 : certifications.length();
+        double certificationsScore = certCount > 0 ? 100 : 0;
+        categories.put("certifications", round1(certificationsScore));
+        weightedTotal += certificationsScore * W_CERTIFICATIONS / 100.0;
+        if (certCount == 0)
+            addRecommendation(recommendations, "CERTIFICATIONS", "Add any certifications or courses you've completed - they help prove your skills.", W_CERTIFICATIONS);
+
+        // Referees
+        JSONArray references = cvData.optJSONArray("references");
+        double refereesScore = averageFieldCompleteness(references, new String[]{"name", "organization", "phone"});
+        categories.put("referees", round1(refereesScore));
+        weightedTotal += refereesScore * W_REFEREES / 100.0;
+        if (references == null || references.length() == 0)
+            addRecommendation(recommendations, "REFEREES", "Add at least one referee - employers often want someone to vouch for you.", W_REFEREES);
+        else if (refereesScore < 100)
+            addRecommendation(recommendations, "REFEREES", "Fill in complete contact details for each referee - name, organization and contact info.", W_REFEREES * (1 - refereesScore / 100.0));
+
+        int overallScore = (int) Math.round(weightedTotal);
+        String label = strengthLabel(overallScore);
+        String summary = buildSummary(overallScore, label, recommendations);
+
+        List<JSONObject> sortedRecs = new ArrayList<>();
+        for (int i = 0; i < recommendations.length(); i++) sortedRecs.add(recommendations.getJSONObject(i));
+        sortedRecs.sort((a, b) -> Double.compare(b.getDouble("impact"), a.getDouble("impact")));
+        JSONArray finalRecs = new JSONArray();
+        for (int i = 0; i < Math.min(6, sortedRecs.size()); i++) {
+            JSONObject r = sortedRecs.get(i);
+            r.put("impact", "+" + round1(r.getDouble("impact")) + "%");
+            finalRecs.put(r);
+        }
+
+        JSONObject strength = new JSONObject();
+        strength.put("score", overallScore);
+        strength.put("label", label);
+        strength.put("summary", summary);
+        strength.put("categories", categories);
+        strength.put("recommendations", finalRecs);
+        strength.put("observations", observations);
+        return strength;
+    }
+
+    private void addRecommendation(JSONArray recommendations, String category, String message, double impact) {
+        if (impact <= 0) return;
+        JSONObject rec = new JSONObject();
+        rec.put("category", category);
+        rec.put("message", message);
+        rec.put("impact", impact);
+        recommendations.put(rec);
+    }
+
+    private double averageFieldCompleteness(JSONArray entries, String[] fields) {
+        if (entries == null || entries.length() == 0) return 0;
+        double total = 0;
+        for (int i = 0; i < entries.length(); i++) {
+            Object item = entries.get(i);
+            if (!(item instanceof JSONObject)) continue;
+            JSONObject entry = (JSONObject) item;
+            int present = 0;
+            for (String f : fields) if (!entry.optString(f, "").trim().isEmpty()) present++;
+            total += 100.0 * present / fields.length;
+        }
+        return total / entries.length();
+    }
+
+    private double scoreExperience(JSONArray experience) {
+        if (experience == null || experience.length() == 0) return 0;
+        double total = 0;
+        for (int i = 0; i < experience.length(); i++) {
+            JSONObject entry = experience.getJSONObject(i);
+            double score = 0;
+            if (!entry.optString("role", "").trim().isEmpty()) score += 100.0 / 3;
+            if (!entry.optString("dates", "").trim().isEmpty()) score += 100.0 / 3;
+            String description = entry.optString("description", "");
+            if (description.trim().split("\\s+").length >= 15) score += 100.0 / 3;
+            total += score;
+        }
+        return total / experience.length();
+    }
+
+    private boolean anyRoleMarkedCurrent(JSONArray experience) {
+        for (int i = 0; i < experience.length(); i++) {
+            String dates = experience.getJSONObject(i).optString("dates", "").toLowerCase();
+            if (dates.contains("present") || dates.contains("current")) return true;
+        }
+        return false;
+    }
+
+    private boolean allSkillsCategorized(JSONArray skills) {
+        for (int i = 0; i < skills.length(); i++) {
+            Object s = skills.get(i);
+            if (!(s instanceof JSONObject) || !((JSONObject) s).has("category")) return false;
+        }
+        return true;
+    }
+
+    private double tierScore(int count, int[] thresholds, double[] scores) {
+        double result = scores[0];
+        for (int i = 0; i < thresholds.length; i++) {
+            if (count >= thresholds[i]) result = scores[i];
+        }
+        return result;
+    }
+
+    private String strengthLabel(int score) {
+        if (score < 40) return "Poor";
+        if (score < 60) return "Needs Improvement";
+        if (score < 80) return "Fair";
+        if (score < 95) return "Good";
+        return "Excellent";
+    }
+
+    private String buildSummary(int score, String label, JSONArray recommendations) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Your CV strength is ").append(score).append("% (").append(label).append("). ");
+        if (recommendations.length() > 0) {
+            JSONObject top = recommendations.getJSONObject(0);
+            for (int i = 1; i < recommendations.length(); i++) {
+                if (recommendations.getJSONObject(i).getDouble("impact") > top.getDouble("impact")) top = recommendations.getJSONObject(i);
+            }
+            sb.append("The biggest single win: ").append(top.getString("message"));
+        } else {
+            sb.append("Your CV covers all the sections we can check.");
+        }
+        return sb.toString();
+    }
+
+    private double round1(double value) {
+        return Math.round(value * 10) / 10.0;
     }
 
     // Helpers 

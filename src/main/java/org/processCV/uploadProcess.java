@@ -63,6 +63,10 @@ public class uploadProcess extends HttpServlet {
 
     private String getLoggedInUserId(HttpServletRequest request) {
         try {
+            if (request.getUserPrincipal() == null) {
+                System.out.println("No authenticated principal on request - anonymous/signup upload");
+                return "-1";
+            }
             String username = request.getUserPrincipal().getName();
 
             if (username == null || !username.matches("[a-zA-Z0-9@._\\-]+")) {
@@ -153,15 +157,12 @@ public class uploadProcess extends HttpServlet {
             breakdownCV parser = new breakdownCV();
             JSONObject result = parser.extractCVData(rawText);
 
-            // Save to profile DB 
-            boolean saveRequested = "true".equals(request.getParameter("save"));
-            System.out.println("[uploadProcess] saveRequested=" + saveRequested + " userID=" + userID + " dbValid=" + (db != null && db.isValid()));
-            boolean cvImported = false;
-            if (saveRequested && !"-1".equals(userID) && db != null && db.isValid()) {
-                cvImported = CVImportHelper.saveForLoggedInUser(db, orgId, userID, result);
-                System.out.println("[uploadProcess] saveForLoggedInUser returned=" + cvImported);
+            boolean shouldSave = "true".equalsIgnoreCase(request.getParameter("save"));
+            boolean imported = false;
+            if (shouldSave && userID != null && !userID.equals("-1")) {
+                imported = CVImportHelper.saveForLoggedInUser(db, orgId, userID, result);
             }
-            result.put("cv_imported", cvImported);
+            result.put("cv_imported", imported);
 
             // Clean up temp file
             Files.deleteIfExists(tempFile);

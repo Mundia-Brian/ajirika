@@ -22,11 +22,19 @@ let renderCvContentPreview = function (cvDataStr) {
   let resumeExperience = $("#resumeEmployment");
   let resumeSkillsPreview = $("#resumeSkills");
   let resumeRefereesPreview = $("#resumeReferees");
+  let resumeStrengthScore = $("#resumeStrengthScore");
+  let resumeStrengthCategories = $("#resumeStrengthCategories");
+  let resumeStrengthRecommendations = $("#resumeStrengthRecommendations");
+  let resumeStrengthObservations = $("#resumeStrengthObservations");
 
   if (!cvDataStr) {
     renderEmptyMessage(resumeExperience);
     renderEmptyMessage(resumeSkillsPreview);
     renderEmptyMessage(resumeRefereesPreview);
+    resumeStrengthScore.html("");
+    resumeStrengthCategories.html("");
+    resumeStrengthRecommendations.html("");
+    resumeStrengthObservations.html("");
     return;
   }
 
@@ -119,6 +127,70 @@ let renderCvContentPreview = function (cvDataStr) {
     resumeRefereesPreview.html(refHtml);
   } else {
     renderEmptyMessage(resumeRefereesPreview);
+  }
+
+  let strength = cv.cv_strength;
+  if (strength) {
+    resumeStrengthScore.html(
+      '<span class="block mb-1 text-gray-700"><strong>' +
+        escapeHtml(strength.score) +
+        "% &middot; " +
+        escapeHtml(strength.label) +
+        "</strong><br/>" +
+        escapeHtml(strength.summary) +
+        "</span>"
+    );
+
+    let categoryLabels = {
+      personal_details: "Personal details",
+      address: "Address",
+      education: "Education",
+      employment_history: "Employment history",
+      skills: "Skills",
+      projects: "Projects",
+      certifications: "Certifications",
+      referees: "Referees"
+    };
+    let categoriesHtml = "";
+    Object.entries(strength.categories || {}).forEach(function ([key, value]) {
+      categoriesHtml +=
+        '<span class="block mb-1 text-gray-700">' +
+        escapeHtml(categoryLabels[key] || key) +
+        ": " +
+        escapeHtml(value) +
+        "%</span>";
+    });
+    resumeStrengthCategories.html(categoriesHtml);
+
+    let recsHtml = "";
+    if (strength.recommendations && strength.recommendations.length > 0) {
+      recsHtml = '<span class="block mb-1 text-gray-700"><strong>What to add next</strong></span>';
+      strength.recommendations.forEach(function (rec) {
+        recsHtml +=
+          '<span class="block mb-1 text-gray-700">[' +
+          escapeHtml(rec.category) +
+          "] " +
+          escapeHtml(rec.message) +
+          " (" +
+          escapeHtml(rec.impact) +
+          ")</span>";
+      });
+    }
+    resumeStrengthRecommendations.html(recsHtml);
+
+    let obsHtml = "";
+    if (strength.observations && strength.observations.length > 0) {
+      obsHtml = '<span class="block mb-1 text-gray-700"><strong>Observations</strong></span>';
+      strength.observations.forEach(function (obs) {
+        obsHtml += '<span class="block mb-1 text-gray-700">' + escapeHtml(obs) + "</span>";
+      });
+    }
+    resumeStrengthObservations.html(obsHtml);
+  } else {
+    resumeStrengthScore.html("");
+    resumeStrengthCategories.html("");
+    resumeStrengthRecommendations.html("");
+    resumeStrengthObservations.html("");
   }
 };
 
@@ -238,6 +310,9 @@ let renderEmployment = function () {
       " - " +
       escapeHtml(object["emp-to"] || "Present") +
       "</span>" +
+      (object["employmentDetails"]
+        ? "<br/><span class=\"m-widget4__sub\">" + escapeHtml(object["employmentDetails"]) + "</span>"
+        : "") +
       "</div>" +
       '<div class="m-widget4__ext">' +
       '<span class="m-widget4__sub">' +
@@ -282,6 +357,9 @@ let renderProjects = function () {
       '<span class="m-widget4__sub">' +
       escapeHtml(object["project-date"]) +
       "</span>" +
+      (object["projectDetails"]
+        ? "<br/><span class=\"m-widget4__sub\">" + escapeHtml(object["projectDetails"]) + "</span>"
+        : "") +
       "</div>" +
       '<div class="m-widget4__ext m--align-right"> ' +
       '<button onClick="editInit(this);" class="m-portlet__nav-link btn m-btn m-btn--hover-brand m-btn--icon m-btn--icon-only m-btn--pill m-edit" data-toggle="modal" data-target="#projectsModal" data-value="' +
@@ -355,12 +433,6 @@ let renderReferees = function () {
   refereesContainer.html(refereesList);
 };
 
-const skillLevels = {
-  1: "Basic",
-  2: "Intermediate",
-  3: "Advanced",
-};
-
 let renderSkills = function () {
   let skillsContainer = $("#skillsContainer");
   let skillsList = "";
@@ -368,20 +440,15 @@ let renderSkills = function () {
   for (let i = 0; i < skills.length; i++) {
     let object = skills[i];
 
-    let skillNameText = $(
-      "#skill-name option[value='" + object["skill-name"] + "']"
-    ).text();
-    let skillLevelText = $(
-      "#skill-level option[value='" + object["skill-level"] + "']"
-    ).text();
+    let skillNameText = object["skill-name"] || "";
+    let skillCategoryText = object["skill-details"] || "";
 
     let listHtml =
       '<div class="m-widget4__item">' +
       '<div class="m-widget4__info">' +
       '<span class="m-widget4__title">' +
-      skillNameText +
-      " | " +
-      skillLevelText +
+      escapeHtml(skillNameText) +
+      (skillCategoryText ? " | " + escapeHtml(skillCategoryText) : "") +
       "</span><br> " +
       "</div>" +
       '<div class="m-widget4__ext m--align-right"> ' +

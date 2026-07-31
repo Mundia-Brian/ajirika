@@ -31,6 +31,7 @@
         <a href="${pageContext.request.contextPath}/processCV.jsp" class="nav-link text-gray-700 hover:text-blue-600 font-medium">Process CV</a>
         <a href="${pageContext.request.contextPath}/annotate.jsp" class="nav-link text-gray-700 hover:text-blue-600 font-medium">Annotate</a>
         <% if (request.getUserPrincipal() != null) { %>
+        <a href="${pageContext.request.contextPath}/scrumboard.jsp" class="nav-link text-gray-700 hover:text-blue-600 font-medium">Scrum Board</a>
         <a href="${pageContext.request.contextPath}/profile.jsp" class="nav-link text-gray-700 hover:text-blue-600 font-medium">Profile</a>
         <a href="${pageContext.request.contextPath}/logout.jsp?logoff=yes" class="btn-shimmer text-white px-5 py-2 rounded-lg font-semibold text-sm">Log Out</a>
         <% } else { %>
@@ -67,6 +68,7 @@
         <a href="${pageContext.request.contextPath}/processCV.jsp" class="text-gray-700 hover:text-blue-600 font-medium py-2">Process CV</a>
         <a href="${pageContext.request.contextPath}/annotate.jsp" class="text-gray-700 hover:text-blue-600 font-medium py-2">Annotate</a>
         <% if (request.getUserPrincipal() != null) { %>
+        <a href="${pageContext.request.contextPath}/scrumboard.jsp" class="text-gray-700 hover:text-blue-600 font-medium py-2">Scrum Board</a>
         <a href="${pageContext.request.contextPath}/profile.jsp" class="text-gray-700 hover:text-blue-600 font-medium py-2">Profile</a>
         <a href="${pageContext.request.contextPath}/logout.jsp?logoff=yes" class="text-blue-600 font-semibold py-2">Log Out</a>
         <% } else { %>

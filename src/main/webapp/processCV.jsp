@@ -85,26 +85,27 @@
     <div class="upload-container">
         <form id="cvForm" enctype="multipart/form-data">
             <div class="section">
-                <h3>Upload & Process CV</h3>
+                <h3 class="font-bold text-sm uppercase tracking-wide">Upload &amp; Process CV</h3>
                 <input type="file" id="cvFile" name="cvFile" accept=".pdf,.doc,.docx" required />
                 <br><br>
                 <% if (request.getUserPrincipal() != null) { %>
                 <label><input type="checkbox" id="saveToProfile" /> Save details to user profile</label>
                 <br><br>
                 <% } %>
-                <button type="button" onclick="processCV()">Process CV</button>
+                <button type="button" onclick="processCV()"
+                        class="bg-blue-600 text-white py-2 px-6 rounded-lg font-semibold hover:bg-blue-700 transition">Process CV</button>
             </div>
         </form>
     </div>
 
     <!-- Tabs -->
     <div class="tab-container">
-        <button class="tab-button active" onclick="openTab('logs')">Processing Logs</button>
-        <button class="tab-button" onclick="openTab('results')">Results</button>
+        <button class="tab-button active" onclick="openTab('results')">Results</button>
+        <button class="tab-button" onclick="openTab('logs')">Processing Logs</button>
     </div>
 
     <!-- Logs Tab -->
-    <div id="logs" class="tab-content active">
+    <div id="logs" class="tab-content">
         <div class="section">
             <h3>System Logs</h3>
             <div id="logOutput">Logs will appear here...</div>
@@ -112,7 +113,7 @@
     </div>
 
     <!-- Results Tab -->
-    <div id="results" class="tab-content">
+    <div id="results" class="tab-content active">
         <!-- INFO -->
         <div class="section" id="infoSection">
             <h3>Personal Info</h3>
@@ -152,6 +153,15 @@
         <div class="section" id="refereesSection">
             <h3>Referees</h3>
             <div id="refereesContent"></div>
+        </div>
+        
+        <!-- CV STRENGTH -->
+        <div class="section" id="strengthSection">
+            <h3>CV Strength</h3>
+            <div id="strengthScore" class="field"></div>
+            <div id="strengthCategories" class="field"></div>
+            <div id="strengthRecommendations" class="field"></div>
+            <div id="strengthObservations" class="field"></div>
         </div>
     </div>
   </main>

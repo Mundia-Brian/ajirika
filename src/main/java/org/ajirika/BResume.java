@@ -477,11 +477,10 @@ public class BResume extends HttpServlet {
 		Map<String, String> mData = new LinkedHashMap<String, String>();
 		mData.put("org_id", orgId);
 		mData.put("entity_id", userID);
-		mData.put("skill_type_id", request.getParameter("skill-name"));
-		mData.put("skill_level_id", request.getParameter("skill-level"));
+		mData.put("state_skill", request.getParameter("skill-name"));
 		mData.put("details", request.getParameter("skill-details"));
 		
-		String inSql = "INSERT INTO skills (org_id, entity_id, skill_type_id, skill_level_id, details) VALUES (?,?,?,?,?)";
+		String inSql = "INSERT INTO skills (org_id, entity_id, state_skill, details) VALUES (?,?,?,?)";
 		String keyFieldId = db.saveRec(inSql, mData);
 	
 		return getSkill(request);
@@ -501,12 +500,11 @@ public class BResume extends HttpServlet {
 			System.out.println("Request Body: " + requestBody);
 
 			Map<String, String> mData = new LinkedHashMap<String, String>();
-			mData.put("skill_type_id", request.getParameter("skill-name"));
-			mData.put("skill_level_id", request.getParameter("skill-level"));
+			mData.put("state_skill", request.getParameter("skill-name"));
 			mData.put("details", request.getParameter("skill-details"));
 			String skillId = request.getParameter("skill_id");
 
-			String updSql = "UPDATE skills SET skill_type_id = ?, skill_level_id = ?, details = ? "
+			String updSql = "UPDATE skills SET state_skill = ?, details = ? "
 				+ "WHERE skill_id = " + skillId;
 			db.saveRec(updSql, mData);
 
@@ -532,7 +530,7 @@ public class BResume extends HttpServlet {
 	
 	public JSONObject getSkill(HttpServletRequest request) {
 		JSONObject jResp =  new JSONObject();
-		String mySql = "SELECT skill_id, skill_type_id, skill_level_id, details FROM skills "
+		String mySql = "SELECT skill_id, state_skill, details FROM skills "
 			+ "WHERE (org_id = " + orgId + ") AND (entity_id = " + userID + ")";
 		BQuery rs = new BQuery(db, mySql);
 		
@@ -540,8 +538,7 @@ public class BResume extends HttpServlet {
 		while(rs.moveNext()) {
 			JSONObject jData =  new JSONObject();
 			jData.put("skill_id", rs.getString("skill_id"));
-			jData.put("skill-name", rs.getString("skill_type_id"));
-			jData.put("skill-level", rs.getString("skill_level_id"));
+			jData.put("skill-name", rs.getString("state_skill"));
 			jData.put("skill-details", rs.getString("details"));
 			aData.put(jData);
 		}

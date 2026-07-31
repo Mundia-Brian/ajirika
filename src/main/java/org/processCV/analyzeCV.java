@@ -74,8 +74,7 @@ public class analyzeCV {
         return "\n--- Experience Details ---\n  (Requires custom models)\n------------------------\n";
     }
 
-    // Retained for API compatibility with App.java — no-op under CoreNLP
     public void trainModel(String trainingData, int pType) {
-        System.out.println("trainModel() not supported under CoreNLP. No-op.");
+        System.out.println("trainModel() is a no-op here by design - see the training pipeline in README.md.");
     }
 }

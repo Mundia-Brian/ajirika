@@ -1,4 +1,3 @@
-
 CREATE TABLE disability (
 	disability_id			serial primary key,
 	is_default				boolean default false not null,
@@ -102,10 +101,10 @@ CREATE TABLE employment (
 	employment_id			serial primary key,
 	entity_id				integer references entitys not null,
 	org_id					integer references orgs,
-	date_from				date not null,
+	date_from				date,
 	date_to					date,
-	employers_name			varchar(240) not null,
-	position_held			varchar(240) not null,
+	employers_name			varchar(240),
+	position_held			varchar(240),
 	principal_employment	boolean default false not null,
 	alternative_address		varchar(240),
 	alternative_salary		real,
@@ -136,7 +135,7 @@ CREATE TABLE cv_projects (
 	entity_id				integer references entitys,
 	org_id					integer references orgs,
 	cv_project_name			varchar(240),
-	cv_project_date			date not null,
+	cv_project_date			date,
 	details					text
 );
 CREATE INDEX cv_projects_entity_id ON cv_projects (entity_id);
@@ -146,8 +145,8 @@ CREATE TABLE cv_certifications (
 	cv_certification_id		serial primary key,
 	entity_id				integer references entitys,
 	org_id					integer references orgs,
-	cv_certification_name	varchar(240) not null,
-	cv_certification_date	date not null,
+	cv_certification_name	varchar(240),
+	cv_certification_date	date,
 	details					text
 );
 CREATE INDEX cv_certifications_entity_id ON cv_certifications (entity_id);
@@ -186,8 +185,8 @@ CREATE INDEX skill_levels_org_id ON skill_levels(org_id);
 CREATE TABLE skills (
 	skill_id				serial primary key,
 	entity_id				integer references entitys,
-	skill_type_id			integer not null references skill_types,
-	skill_level_id			integer not null references skill_levels,
+	skill_type_id			integer references skill_types,
+	skill_level_id			integer references skill_levels,
 	org_id					integer references orgs,
 	state_skill				varchar(120),
 	aquired					boolean default false not null,
@@ -743,4 +742,4 @@ INSERT INTO skill_levels (org_id, skill_level_name, details)
 VALUES
   (0, 'Basic', NULL),        
   (0, 'Intermediate', NULL),
-  (0, 'Advanced', NULL);     
+  (0, 'Advanced', NULL);
